@@ -1,0 +1,1814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Imposter Game</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f0f1a;
+    --surface: #1a1a2e;
+    --surface2: #24243a;
+    --border: #3a3a5c;
+    --text: #e8e8f0;
+    --text-dim: #8888aa;
+    --accent: #6c63ff;
+    --accent-glow: rgba(108,99,255,0.3);
+    --green: #44d7b6;
+    --green-dim: rgba(68,215,182,0.2);
+    --red: #ff4757;
+    --red-glow: rgba(255,71,87,0.3);
+    --orange: #ffa502;
+    --radius: 12px;
+    --radius-lg: 20px;
+  }
+  html, body {
+    height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg); color: var(--text); overflow: hidden;
+  }
+  body { display: flex; align-items: center; justify-content: center; }
+  .container {
+    width: 100%; max-width: 520px; height: 100vh; max-height: 820px;
+    display: flex; flex-direction: column; padding: 20px;
+    position: relative; overflow: hidden;
+  }
+
+  /* ===== SCREENS ===== */
+  .screen {
+    display: none; flex-direction: column;
+    position: absolute; inset: 20px;
+    animation: fadeSlideIn 0.35s ease-out;
+  }
+  .screen.active { display: flex; }
+
+  @keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ===== SETUP SCREEN ===== */
+  .setup-scroll {
+    flex: 1; overflow-y: auto; padding-right: 4px; margin-bottom: 12px;
+  }
+  .setup-scroll::-webkit-scrollbar { width: 4px; }
+  .setup-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .game-title {
+    text-align: center; font-size: 28px; font-weight: 800;
+    letter-spacing: 2px; margin-bottom: 16px;
+    background: linear-gradient(135deg, var(--accent), var(--green));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .game-title span { color: var(--red); -webkit-text-fill-color: var(--red); }
+
+  .section-label {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px;
+    color: var(--text-dim); margin-bottom: 6px; margin-top: 14px;
+  }
+
+  .name-input-row {
+    display: flex; gap: 8px; margin-bottom: 8px;
+  }
+  .name-input-row input {
+    flex: 1; padding: 10px 14px; border-radius: var(--radius);
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text); font-size: 15px; outline: none; transition: border 0.2s;
+  }
+  .name-input-row input:focus { border-color: var(--accent); }
+  .btn {
+    padding: 10px 18px; border-radius: var(--radius); border: none;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: all 0.2s; white-space: nowrap;
+  }
+  .btn-primary {
+    background: var(--accent); color: #fff;
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+  .btn-primary:hover { filter: brightness(1.15); }
+  .btn-primary:active { transform: scale(0.96); }
+  .btn-secondary {
+    background: var(--surface2); color: var(--text); border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--text-dim); }
+  .btn-danger {
+    background: transparent; color: var(--red); border: 1px solid var(--red);
+    padding: 4px 10px; font-size: 12px;
+  }
+  .btn-danger:hover { background: rgba(255,71,87,0.1); }
+
+  .name-list {
+    display: flex; flex-wrap: wrap; gap: 6px; min-height: 32px;
+    padding: 6px; background: var(--surface); border-radius: var(--radius);
+    border: 1px solid var(--border); margin-bottom: 4px;
+  }
+  .name-list.empty {
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-dim); font-size: 13px;
+  }
+  .name-list.empty::before { content: "No players added yet"; }
+  .name-tag {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--surface2); padding: 5px 10px; border-radius: 20px;
+    font-size: 13px; border: 1px solid var(--border);
+    animation: popIn 0.25s ease-out;
+  }
+  @keyframes popIn {
+    from { transform: scale(0.7); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .name-tag .remove {
+    cursor: pointer; color: var(--red); font-size: 16px; line-height: 1;
+    opacity: 0.6; transition: opacity 0.2s;
+  }
+  .name-tag .remove:hover { opacity: 1; }
+
+  .num-row {
+    display: flex; gap: 12px; align-items: center;
+  }
+  .num-row label { font-size: 14px; color: var(--text-dim); }
+  .num-input {
+    width: 72px; padding: 8px 12px; border-radius: var(--radius);
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text); font-size: 16px; text-align: center; outline: none;
+  }
+  .num-input:focus { border-color: var(--accent); }
+
+  .imp-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+  }
+  .imp-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 0 8px var(--accent-glow);
+  }
+  .imp-slider::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: none;
+    box-shadow: 0 0 8px var(--accent-glow);
+  }
+
+  .topic-select {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 15px;
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 36px;
+  }
+  .topic-select:focus { border-color: var(--accent); }
+
+  .topics-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  }
+  .topic-chip {
+    display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); cursor: pointer;
+    font-size: 13px; transition: all 0.2s; user-select: none;
+  }
+  .topic-chip:hover { border-color: var(--accent); }
+  .topic-chip.selected {
+    border-color: var(--accent); background: var(--accent-glow);
+  }
+  .topic-chip.all-chip.selected {
+    border-color: var(--green); background: var(--green-dim);
+  }
+  .topic-chip .check {
+    width: 16px; height: 16px; border-radius: 4px;
+    border: 2px solid var(--text-dim); display: flex; align-items: center;
+    justify-content: center; font-size: 10px; flex-shrink: 0;
+    transition: all 0.2s;
+  }
+  .topic-chip.selected .check {
+    background: var(--accent); border-color: var(--accent);
+  }
+  .topic-chip.all-chip.selected .check {
+    background: var(--green); border-color: var(--green);
+  }
+  .topic-chip.selected .check::after { content: "✓"; color: #fff; }
+
+  .toggle-row {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 4px;
+  }
+  .toggle {
+    width: 44px; height: 24px; border-radius: 12px;
+    background: var(--border); cursor: pointer; position: relative;
+    transition: background 0.3s; flex-shrink: 0;
+  }
+  .toggle.on { background: var(--green); }
+  .toggle .knob {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: #fff; position: absolute; top: 2px; left: 2px;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .toggle.on .knob { transform: translateX(20px); }
+  #hard-toggle.on .knob { transform: translateX(22px); background: var(--orange); }
+  .toggle-label { font-size: 14px; cursor: pointer; }
+
+  .start-btn-row {
+    display: flex; gap: 8px; margin-top: 6px;
+  }
+  .start-btn-row .btn {
+    flex: 1; padding: 14px; font-size: 16px;
+  }
+  .btn-start {
+    background: linear-gradient(135deg, var(--accent), #8b5cf6);
+    color: #fff; box-shadow: 0 4px 24px var(--accent-glow);
+  }
+  .btn-start:disabled {
+    opacity: 0.4; cursor: not-allowed; box-shadow: none;
+  }
+
+  .error-msg {
+    color: var(--red); font-size: 13px; text-align: center;
+    min-height: 20px; margin-top: 4px;
+  }
+
+  /* ===== GAME SCREEN ===== */
+  .game-screen {
+    align-items: center; justify-content: center; text-align: center;
+    gap: 0;
+  }
+  .game-progress {
+    font-size: 13px; color: var(--text-dim);
+    letter-spacing: 1px; position: absolute; top: 24px; left: 20px; right: 20px;
+    text-align: center;
+  }
+  .game-player-name {
+    font-size: 18px; font-weight: 600; margin-bottom: 8px;
+    color: var(--text);
+  }
+  .game-player-name .num {
+    color: var(--text-dim); font-weight: 400; font-size: 14px;
+  }
+
+  .word-card {
+    width: 280px; height: 200px; perspective: 1000px;
+    margin: 10px auto; position: relative;
+  }
+  .word-card-inner {
+    position: relative; width: 100%; height: 100%;
+    border-radius: var(--radius-lg); overflow: hidden;
+    background: var(--surface); border: 1px solid var(--border);
+  }
+
+  /* Hidden curtain overlay */
+  .curtain {
+    position: absolute; inset: 0; z-index: 10;
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center;
+    background: linear-gradient(180deg, #1e1e36 0%, #2a2a48 100%);
+    border-radius: var(--radius-lg);
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
+                opacity 0.4s ease;
+    border: 1px solid var(--border);
+  }
+  .curtain.revealed {
+    transform: translateY(-100%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .curtain-label {
+    font-size: 14px; color: var(--text-dim);
+    text-transform: uppercase; letter-spacing: 3px;
+    margin-bottom: 8px;
+  }
+  .curtain-icon {
+    font-size: 36px; opacity: 0.5; margin-bottom: 6px;
+  }
+  .curtain-line {
+    width: 60%; height: 2px; background: linear-gradient(90deg, transparent, var(--text-dim), transparent);
+    margin-top: 8px;
+  }
+
+  /* Word / Role content */
+  .word-content {
+    position: absolute; inset: 0; z-index: 5;
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; padding: 24px;
+    opacity: 0; transform: scale(0.85);
+    transition: opacity 0.45s ease 0.25s, transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.25s;
+  }
+  .word-content.revealed {
+    opacity: 1; transform: scale(1);
+  }
+  .word-content .role-label {
+    font-size: 14px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 4px; margin-bottom: 4px;
+  }
+  .word-content .role-label.imposter { color: var(--red); }
+  .word-content .role-label.crew { color: var(--green); }
+  .word-content .the-word {
+    font-size: 28px; font-weight: 700;
+    background: linear-gradient(135deg, var(--text), #fff);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .word-content .hint-text {
+    font-size: 14px; color: var(--orange); margin-top: 6px;
+    max-width: 220px; line-height: 1.4;
+  }
+
+  /* Hold button */
+  .hold-area {
+    margin: 6px auto; position: relative;
+    width: 120px; height: 120px; display: flex;
+    align-items: center; justify-content: center;
+  }
+  .hold-area.hidden { opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+  .hold-ring-svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .hold-ring-bg { fill: none; stroke: var(--border); stroke-width: 4; }
+  .hold-ring-fg {
+    fill: none; stroke: var(--accent); stroke-width: 4;
+    stroke-linecap: round;
+    stroke-dasharray: 339.292;
+    stroke-dashoffset: 339.292;
+    transition: stroke-dashoffset 0.05s linear;
+    filter: drop-shadow(0 0 6px var(--accent-glow));
+  }
+  .hold-ring-fg.complete {
+    stroke: var(--green);
+    filter: drop-shadow(0 0 10px var(--green-dim));
+    transition: stroke-dashoffset 0.2s ease, stroke 0.3s;
+  }
+  .hold-btn {
+    width: 88px; height: 88px; border-radius: 50%; border: none;
+    background: var(--surface2); color: var(--text); font-size: 15px;
+    font-weight: 700; cursor: pointer; user-select: none;
+    -webkit-user-select: none; z-index: 2;
+    transition: all 0.15s; letter-spacing: 1.5px;
+    touch-action: none;
+    position: relative;
+  }
+  .hold-btn:active, .hold-btn.pressing { transform: scale(0.92); }
+  .hold-btn.pressing { background: var(--accent-glow); }
+  .hold-btn.done-state { background: var(--green-dim); }
+
+  .hold-label {
+    font-size: 12px; color: var(--text-dim); margin-top: 2px;
+    text-transform: uppercase; letter-spacing: 1px;
+    transition: opacity 0.3s;
+  }
+  .hold-label.hidden { opacity: 0; }
+
+  .done-btn {
+    padding: 14px 48px; border-radius: var(--radius); border: none;
+    background: var(--green); color: #0f0f1a; font-size: 16px;
+    font-weight: 700; cursor: pointer; margin-top: 4px;
+    transition: all 0.3s; letter-spacing: 1px;
+    opacity: 0; transform: translateY(10px); pointer-events: none;
+  }
+  .done-btn.show {
+    opacity: 1; transform: translateY(0); pointer-events: auto;
+  }
+  .done-btn:active { transform: scale(0.96); }
+
+  .game-hidden-helper {
+    font-size: 12px; color: var(--text-dim); margin-top: 4px;
+    opacity: 1; transition: opacity 0.3s;
+  }
+  .game-hidden-helper.hidden { opacity: 0; }
+
+  /* ===== END SCREEN ===== */
+  .end-screen { align-items: center; justify-content: center; text-align: center; gap: 16px; }
+  .end-icon { font-size: 48px; }
+  .end-title { font-size: 24px; font-weight: 700; }
+  .end-sub {
+    font-size: 14px; color: var(--text-dim); max-width: 340px; line-height: 1.6;
+  }
+  .end-summary {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px 20px; margin: 8px 0;
+    width: 100%; max-width: 360px;
+  }
+  .end-summary div {
+    display: flex; justify-content: space-between; padding: 4px 0;
+    font-size: 14px;
+  }
+  .end-summary .val { color: var(--text-dim); }
+
+  .flash-overlay {
+    position: fixed; inset: 0; background: var(--accent);
+    opacity: 0; pointer-events: none; z-index: 999;
+    transition: opacity 0.15s;
+  }
+  .flash-overlay.flash { opacity: 0.3; }
+  .flash-overlay.flash-red { opacity: 0.4; background: var(--red); }
+
+  /* Responsive */
+  @media (max-height: 700px) {
+    .container { max-height: 100vh; }
+    .game-title { font-size: 22px; margin-bottom: 10px; }
+    .word-card { width: 240px; height: 160px; }
+    .word-content .the-word { font-size: 28px; }
+    .hold-area { width: 100px; height: 100px; }
+    .hold-btn { width: 72px; height: 72px; font-size: 13px; }
+  }
+  @media (max-width: 400px) {
+    .container { padding: 12px; }
+    .topics-grid { grid-template-columns: 1fr; }
+    .word-card { width: 220px; height: 150px; }
+    .word-content .the-word { font-size: 24px; }
+  }
+  .word-count {
+    font-size: 12px; color: var(--text-dim); text-align: right; margin-bottom: 4px;
+  }
+  .disabled-click { pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="container" id="app">
+
+  <!-- ========== SETUP SCREEN ========== -->
+  <div class="screen active" id="setup-screen">
+    <div class="game-title">IMPOSTER <span>GAME</span></div>
+    <div class="setup-scroll">
+
+      <div class="section-label">Players</div>
+      <div class="name-input-row">
+        <input type="text" id="name-input" placeholder="Enter player name..." maxlength="20" autocomplete="off">
+        <button class="btn btn-primary" id="add-btn">+ Add</button>
+      </div>
+      <div class="name-list" id="name-list"></div>
+
+      <div class="section-label">Settings</div>
+
+      <div class="num-row">
+        <label>Number of Imposters: <span id="imp-count-label">1</span></label>
+        <input type="range" class="imp-slider" id="imposter-count" value="1" min="1" max="4">
+      </div>
+
+      <div class="section-label" style="margin-top:10px">Topic</div>
+      <select id="topic-select" class="topic-select"></select>
+
+      <div class="section-label" style="margin-top:10px">Difficulty</div>
+      <div class="toggle-row">
+        <div class="toggle" id="hard-toggle">
+          <div class="knob"></div>
+        </div>
+        <span class="toggle-label" id="hard-label">Hard Mode OFF — harder words for agents</span>
+      </div>
+
+      <div class="section-label" style="margin-top:10px">Hints</div>
+      <div class="toggle-row">
+        <div class="toggle" id="hints-toggle">
+          <div class="knob"></div>
+        </div>
+        <span class="toggle-label" id="hints-label">Hints ON — imposters see a clue</span>
+      </div>
+
+      <div class="section-label" style="margin-top:6px">
+        Word pool: <span id="word-count-display">500</span> words
+      </div>
+
+    </div>
+
+    <div class="error-msg" id="error-msg"></div>
+    <div class="start-btn-row">
+      <button class="btn btn-start" id="start-btn">🎭 Start Game</button>
+    </div>
+  </div>
+
+  <!-- ========== GAME SCREEN ========== -->
+  <div class="screen game-screen" id="game-screen">
+    <div class="game-progress" id="game-progress"></div>
+    <div class="game-player-name" id="game-player-name"></div>
+
+    <div class="word-card" id="word-card">
+      <div class="word-card-inner">
+        <div class="curtain" id="curtain">
+          <div class="curtain-icon">🎭</div>
+          <div class="curtain-label">Hidden</div>
+          <div class="curtain-line"></div>
+        </div>
+        <div class="word-content" id="word-content">
+          <div class="role-label" id="role-label"></div>
+          <div class="the-word" id="the-word"></div>
+          <div class="hint-text" id="hint-text"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hold-area" id="hold-area">
+      <svg class="hold-ring-svg" viewBox="0 0 120 120">
+        <circle class="hold-ring-bg" cx="60" cy="60" r="54"/>
+        <circle class="hold-ring-fg" id="hold-ring-fg" cx="60" cy="60" r="54"/>
+      </svg>
+      <button class="hold-btn" id="hold-btn">HOLD</button>
+    </div>
+    <div class="hold-label" id="hold-label">Press & hold to reveal</div>
+    <div class="game-hidden-helper" id="game-helper">Make sure other players aren't looking!</div>
+
+    <button class="done-btn" id="done-btn">✓ Done — Next Player</button>
+  </div>
+
+  <!-- ========== END SCREEN ========== -->
+  <div class="screen end-screen" id="end-screen">
+    <div class="end-icon">✅</div>
+    <div class="end-title">All Set!</div>
+    <div class="end-sub">
+      Everyone has seen their role.<br>
+      Pass the device to <strong>Player 1</strong> to start the discussion!
+    </div>
+    <div class="end-summary" id="end-summary"></div>
+    <button class="btn btn-start" id="play-again-btn" style="margin-top:8px;padding:14px 32px;">🔄 Play Again</button>
+  </div>
+
+  <div class="flash-overlay" id="flash-overlay"></div>
+</div>
+
+<script>
+// ====================================================================
+// WORD DATABASE — 500+ words across 18 categories with hints
+// ====================================================================
+const WORD_DB = {
+  animals: [
+    { word: "Elephant", hint: "trunk" },
+    { word: "Penguin", hint: "waddle" },
+    { word: "Giraffe", hint: "neck" },
+    { word: "Dolphin", hint: "porpoise" },
+    { word: "Butterfly", hint: "colorful" },
+    { word: "Kangaroo", hint: "pouch" },
+    { word: "Octopus", hint: "ink" },
+    { word: "Flamingo", hint: "flamingo" },
+    { word: "Cheetah", hint: "rover" },
+    { word: "Panda", hint: "black" },
+    { word: "Parrot", hint: "mimic" },
+    { word: "Shark", hint: "bite" },
+    { word: "Hedgehog", hint: "spiky" },
+    { word: "Peacock", hint: "show-off" },
+    { word: "Chameleon", hint: "camouflage" },
+    { word: "Squirrel", hint: "nuts" },
+    { word: "Walrus", hint: "barrel" },
+    { word: "Hummingbird", hint: "wing" },
+    { word: "Jellyfish", hint: "float" },
+    { word: "Turtle", hint: "slowpoke" },
+    { word: "Fox", hint: "rust" },
+    { word: "Koala", hint: "tree" },
+    { word: "Crocodile", hint: "jaws" },
+    { word: "Owl", hint: "river" },
+    { word: "Lobster", hint: "crustacean" },
+    { word: "Zebra", hint: "zebra cousin" },
+    { word: "Raccoon", hint: "bandit" },
+    { word: "Sloth", hint: "hang" },
+    { word: "Starfish", hint: "sand dollar" },
+    { word: "Seahorse", hint: "sea dragon" },
+  ],
+
+  foods: [
+    { word: "Pizza", hint: "cheese" },
+    { word: "Sushi", hint: "sashimi" },
+    { word: "Burger", hint: "patty" },
+    { word: "Taco", hint: "shell" },
+    { word: "Pancake", hint: "syrup" },
+    { word: "Ice cream", hint: "breakfast" },
+    { word: "Popcorn", hint: "kernel" },
+    { word: "Spaghetti", hint: "noodle" },
+    { word: "Donut", hint: "ring" },
+    { word: "Sandwich", hint: "donut" },
+    { word: "Chocolate", hint: "brown" },
+    { word: "Steak", hint: "grill" },
+    { word: "Cereal", hint: "milk" },
+    { word: "Salad", hint: "veg" },
+    { word: "Bacon", hint: "rabbit" },
+    { word: "Curry", hint: "spice" },
+    { word: "Waffle", hint: "yellow" },
+    { word: "Nachos", hint: "waffle" },
+    { word: "Omelette", hint: "egg" },
+    { word: "Muffin", hint: "fold" },
+    { word: "Cupcake", hint: "frost" },
+    { word: "Lasagna", hint: "cherry" },
+    { word: "Smoothie", hint: "blend" },
+    { word: "Pretzel", hint: "blade" },
+    { word: "Ramen", hint: "bath" },
+    { word: "Dumpling", hint: "steam" },
+    { word: "Kebab", hint: "gyoza" },
+    { word: "Fajitas", hint: "shish" },
+    { word: "Gravy", hint: "sizzle" },
+    { word: "Bagel", hint: "schmear" },
+    { word: "Japan", hint: "beach" },
+    { word: "Brazil", hint: "soccer" },
+    { word: "Egypt", hint: "pharaoh" },
+    { word: "Australia", hint: "outback" },
+  ],
+
+  countries: [
+    { word: "Canada", hint: "maple" },
+    { word: "France", hint: "tower" },
+    { word: "India", hint: "spice" },
+    { word: "Mexico", hint: "taco" },
+    { word: "Italy", hint: "boot" },
+    { word: "Thailand", hint: "food" },
+    { word: "Greece", hint: "alps" },
+    { word: "Peru", hint: "curry" },
+    { word: "Iceland", hint: "llama" },
+    { word: "Kenya", hint: "geyser" },
+    { word: "Sweden", hint: "serengeti" },
+    { word: "Argentina", hint: "abba" },
+    { word: "Vietnam", hint: "tango" },
+    { word: "Morocco", hint: "pho" },
+    { word: "Norway", hint: "medina" },
+    { word: "New Zealand", hint: "fjord" },
+    { word: "Russia", hint: "hobbit" },
+    { word: "Cuba", hint: "banya" },
+    { word: "Mongolia", hint: "chevy" },
+    { word: "Switzerland", hint: "genghis" },
+    { word: "Ireland", hint: "chocolate" },
+    { word: "Turkey", hint: "baklava" },
+    { word: "Jamaica", hint: "baklava" },
+    { word: "Chile", hint: "rastafarian" },
+    { word: "South Korea", hint: "andes" },
+    { word: "Spain", hint: "korean wave" },
+  ],
+
+  professions: [
+    { word: "Doctor", hint: "siesta" },
+    { word: "Firefighter", hint: "fire" },
+    { word: "Chef", hint: "cook" },
+    { word: "Pilot", hint: "plane" },
+    { word: "Astronaut", hint: "space" },
+    { word: "Detective", hint: "zero-g" },
+    { word: "Vet", hint: "magnifier" },
+    { word: "Teacher", hint: "paws" },
+    { word: "Architect", hint: "build" },
+    { word: "Journalist", hint: "blueprint" },
+    { word: "Nurse", hint: "care" },
+    { word: "Lawyer", hint: "scrubs" },
+    { word: "Scientist", hint: "objection" },
+    { word: "Artist", hint: "paint" },
+    { word: "Lifeguard", hint: "easel" },
+    { word: "Musician", hint: "red cross" },
+    { word: "Farmer", hint: "gig" },
+    { word: "Librarian", hint: "till" },
+    { word: "Photographer", hint: "camera" },
+    { word: "Plumber", hint: "pipe" },
+    { word: "Electrician", hint: "wrench" },
+    { word: "Barber", hint: "circuit" },
+    { word: "Dentist", hint: "scissors" },
+    { word: "Programmer", hint: "code" },
+    { word: "Captain", hint: "ship" },
+    { word: "Baker", hint: "anchor" },
+    { word: "Actor", hint: "bake" },
+    { word: "Coach", hint: "screen" },
+    { word: "Archaeologist", hint: "whistle" },
+    { word: "Gardener", hint: "brush" },
+  ],
+
+  sports: [
+    { word: "Soccer", hint: "prune" },
+    { word: "Basketball", hint: "hoop" },
+    { word: "Tennis", hint: "net" },
+    { word: "Swimming", hint: "net" },
+    { word: "Boxing", hint: "flip turn" },
+    { word: "Baseball", hint: "ring" },
+    { word: "Golf", hint: "diamond" },
+    { word: "Volleyball", hint: "tee" },
+    { word: "Cycling", hint: "bump" },
+    { word: "Skiing", hint: "snow" },
+    { word: "Surfing", hint: "wave" },
+    { word: "Wrestling", hint: "grapple" },
+    { word: "Hockey", hint: "ice" },
+    { word: "Rugby", hint: "stick" },
+    { word: "Fencing", hint: "scrum" },
+    { word: "Gymnastics", hint: "épée" },
+    { word: "Bowling", hint: "beam" },
+    { word: "Skateboarding", hint: "strike" },
+    { word: "Diving", hint: "ollie" },
+    { word: "Archery", hint: "plunge" },
+    { word: "Karate", hint: "bullseye" },
+    { word: "Badminton", hint: "dojo" },
+    { word: "Rowing", hint: "shuttlecock" },
+    { word: "Snowboarding", hint: "stroke" },
+    { word: "Cricket", hint: "halfpipe" },
+    { word: "Ping pong", hint: "ashes" },
+    { word: "MMA", hint: "ping" },
+    { word: "Triathlon", hint: "octagon" },
+    { word: "Dodgeball", hint: "ironman" },
+    { word: "Rollerblading", hint: "dodge" },
+  ],
+
+  objects: [
+    { word: "Umbrella", hint: "inline" },
+    { word: "Candle", hint: "flame" },
+    { word: "Mirror", hint: "reflect" },
+    { word: "Backpack", hint: "shoulder" },
+    { word: "Alarm clock", hint: "wake" },
+    { word: "Keychain", hint: "snooze" },
+    { word: "Wallet", hint: "fold" },
+    { word: "Flashlight", hint: "battery" },
+    { word: "Scissors", hint: "cut" },
+    { word: "Ladder", hint: "snip" },
+    { word: "Globe", hint: " rung" },
+    { word: "Ruler", hint: "measure" },
+    { word: "Magnifying glass", hint: "stadium" },
+    { word: "Hammer", hint: "eye" },
+    { word: "Comb", hint: "hair" },
+    { word: "Binoculars", hint: "detangle" },
+    { word: "Puzzle", hint: "binoculars" },
+    { word: "Thermometer", hint: "edge" },
+    { word: "Sunglasses", hint: "fever" },
+    { word: "Kite", hint: "uv" },
+    { word: "Watch", hint: "tail" },
+    { word: "Broom", hint: "sweep" },
+    { word: "Diary", hint: "witch" },
+    { word: "Telescope", hint: "lock" },
+    { word: "Cushion", hint: "lens" },
+    { word: "Lantern", hint: "plump" },
+    { word: "Hammock", hint: "old lamp" },
+    { word: "Rope", hint: "knot" },
+    { word: "Coin", hint: "lasso" },
+    { word: "Paintbrush", hint: "copper" },
+  ],
+
+  nature: [
+    { word: "Waterfall", hint: "bristle" },
+    { word: "Volcano", hint: "lava" },
+    { word: "Rainbow", hint: "arc" },
+    { word: "Desert", hint: "rainbow" },
+    { word: "Island", hint: "water" },
+    { word: "Cave", hint: "rock" },
+    { word: "Glacier", hint: "stalactite" },
+    { word: "Forest", hint: "ice age" },
+    { word: "River", hint: "pine" },
+    { word: "Mountain", hint: "peak" },
+    { word: "Ocean", hint: "salt" },
+    { word: "Sunset", hint: "even" },
+    { word: "Lightning", hint: "dusk" },
+    { word: "Moon", hint: "storm" },
+    { word: "Aurora", hint: "polar" },
+    { word: "Coral reef", hint: "northern lights" },
+    { word: "Meadow", hint: "coral" },
+    { word: "Swamp", hint: "meadow" },
+    { word: "Fog", hint: "green slime" },
+    { word: "Thunder", hint: "pea soup" },
+    { word: "Oasis", hint: "distant" },
+    { word: "Tornado", hint: "mirage" },
+    { word: "Bay", hint: "curve" },
+    { word: "Pond", hint: "crescent" },
+    { word: "Cliff", hint: "duck" },
+    { word: "Earthquake", hint: "drop" },
+    { word: "Eclipse", hint: "richter" },
+    { word: "Geyser", hint: "lunar" },
+    { word: "Dune", hint: "geyser" },
+    { word: "Lagoon", hint: "sahara" },
+  ],
+
+  body: [
+    { word: "Elbow", hint: "atoll" },
+    { word: "Knee", hint: "90°" },
+    { word: "Ankle", hint: "knee" },
+    { word: "Wrist", hint: "ankle" },
+    { word: "Shoulder", hint: "wrist" },
+    { word: "Thumb", hint: "deltoid" },
+    { word: "Eyebrow", hint: "thumbs up" },
+    { word: "Eyelash", hint: "lash" },
+    { word: "Tongue", hint: "lash" },
+    { word: "Chin", hint: "flavor" },
+    { word: "Forehead", hint: "jawline" },
+    { word: "Nostril", hint: "hairline" },
+    { word: "Palm", hint: "sniff" },
+    { word: "Knuckle", hint: "bony" },
+    { word: "Heel", hint: "knuckle" },
+    { word: "Toe", hint: "achilles" },
+    { word: "Spine", hint: "stub" },
+    { word: "Rib", hint: "vertebrae" },
+    { word: "Hip", hint: "grill" },
+    { word: "Skull", hint: "hip" },
+    { word: "Jaw", hint: "cranium" },
+    { word: "Thigh", hint: "mandible" },
+    { word: "Shin", hint: "quad" },
+    { word: "Cheek", hint: "shin" },
+  ],
+
+  clothing: [
+    { word: "Temple", hint: "cheek" },
+    { word: "Sweater", hint: "temple" },
+    { word: "Jeans", hint: "denim" },
+    { word: "Scarf", hint: "neck" },
+    { word: "Slippers", hint: "weave" },
+    { word: "Gloves", hint: "slipper" },
+    { word: "Hat", hint: "grip" },
+    { word: "Belt", hint: "cap" },
+    { word: "Tuxedo", hint: "buckle" },
+    { word: "Raincoat", hint: "black tie" },
+    { word: "Socks", hint: "trench" },
+    { word: "Sandals", hint: "ankle" },
+    { word: "Vest", hint: "strap" },
+    { word: "Pajamas", hint: "sleeveless" },
+    { word: "Apron", hint: "two-piece" },
+    { word: "Hoodie", hint: "frill" },
+    { word: "Tie", hint: "pouch" },
+    { word: "Overalls", hint: "bib" },
+    { word: "Sash", hint: "cuff" },
+    { word: "Tank top", hint: "sash" },
+    { word: "Blazer", hint: "strappy" },
+    { word: "Shorts", hint: "lapel" },
+    { word: "Cardigan", hint: "chambray" },
+    { word: "Boots", hint: "button" },
+    { word: "Cape", hint: "leather" },
+    { word: "Turban", hint: "capey" },
+  ],
+
+  vehicles: [
+    { word: "Helicopter", hint: "turban" },
+    { word: "Sailboat", hint: "wind" },
+    { word: "Motorcycle", hint: "mast" },
+    { word: "Submarine", hint: "under" },
+    { word: "Hot air balloon", hint: "yellow sub" },
+    { word: "Canoe", hint: "basket" },
+    { word: "Scooter", hint: "rogahn" },
+    { word: "Train", hint: "kick" },
+    { word: "Spaceship", hint: "orbit" },
+    { word: "Ambulance", hint: "emergency" },
+    { word: "Tractor", hint: "paramedic" },
+    { word: "Rickshaw", hint: "plow" },
+    { word: "Cable car", hint: "rickshaw" },
+    { word: "Jet ski", hint: "trolley" },
+    { word: "Bulldozer", hint: "blade" },
+    { word: "Kayak", hint: "caterpillar" },
+    { word: "Tram", hint: "spray" },
+    { word: "Hovercraft", hint: "trolley" },
+    { word: "Cruise ship", hint: "air cushion" },
+    { word: "Forklift", hint: "deck" },
+    { word: "Snowmobile", hint: "pallet" },
+    { word: "Zeppelin", hint: "sled" },
+    { word: "Carriage", hint: "zeppelin" },
+    { word: "Moped", hint: "cinderella" },
+  ],
+
+  music: [
+    { word: "Go kart", hint: "moped" },
+    { word: "Guitar", hint: "circuit" },
+    { word: "Piano", hint: "key" },
+    { word: "Drums", hint: "beat" },
+    { word: "Violin", hint: "bow" },
+    { word: "Flute", hint: "fiddle" },
+    { word: "Trumpet", hint: "valve" },
+    { word: "Microphone", hint: "valve" },
+    { word: "Saxophone", hint: "reed" },
+    { word: "Cello", hint: "woodwind" },
+    { word: "Accordion", hint: "end pin" },
+    { word: "Harp", hint: "bellows" },
+    { word: "Tambourine", hint: "pluck" },
+    { word: "Harmonica", hint: "jingle" },
+    { word: "Xylophone", hint: "comb" },
+    { word: "Banjo", hint: "xylophone" },
+    { word: "Organ", hint: "twang" },
+    { word: "Ukulele", hint: "pipe organ" },
+    { word: "Bagpipes", hint: "uke" },
+    { word: "Triangle", hint: "bagpipe" },
+    { word: "Maracas", hint: "ding" },
+    { word: "Tuba", hint: "rattle" },
+    { word: "Clarinet", hint: "brass" },
+    { word: "Djembe", hint: "clarinet" },
+    { word: "Cymbals", hint: "talking drum" },
+    { word: "Bass guitar", hint: "crash" },
+  ],
+
+  colors: [
+    { word: "Turquoise", hint: "bass" },
+    { word: "Scarlet", hint: "red" },
+    { word: "Indigo", hint: "scarlet" },
+    { word: "Magenta", hint: "indigo" },
+    { word: "Coral", hint: "pink" },
+    { word: "Lavender", hint: "coral" },
+    { word: "Teal", hint: "bluegreen" },
+    { word: "Mustard", hint: "bluegreen" },
+    { word: "Maroon", hint: "yellow" },
+    { word: "Olive", hint: "maroon" },
+    { word: "Crimson", hint: "olive" },
+    { word: "Mint", hint: "crimson" },
+    { word: "Peach", hint: "afterpaste" },
+    { word: "Navy", hint: "blue" },
+    { word: "Lime", hint: "navy" },
+    { word: "Burgundy", hint: "red" },
+    { word: "Ivory", hint: "burgundy" },
+    { word: "Plum", hint: "ivory" },
+    { word: "Charcoal", hint: "plum" },
+    { word: "Salmon", hint: "charcoal" },
+  ],
+
+  places: [
+    { word: "Library", hint: "salmon" },
+    { word: "Hospital", hint: "sick" },
+    { word: "Airport", hint: "plane" },
+    { word: "Castle", hint: "fort" },
+    { word: "Stadium", hint: "tudor" },
+    { word: "Museum", hint: "arena" },
+    { word: "Theater", hint: "play" },
+    { word: "Fire station", hint: "stage" },
+    { word: "Lighthouse", hint: "fire truck" },
+    { word: "Bank", hint: "money" },
+    { word: "Church", hint: "worship" },
+    { word: "School", hint: "steeple" },
+    { word: "Train station", hint: "hallway" },
+    { word: "Circus", hint: "platform" },
+    { word: "Market", hint: "vendor" },
+    { word: "Observatory", hint: "bazaar" },
+    { word: "Embassy", hint: "observatory" },
+    { word: "Factory", hint: "embassy" },
+    { word: "Jail", hint: "assembly" },
+    { word: "Pharmacy", hint: "cell" },
+    { word: "Gym", hint: "rx" },
+    { word: "Bakery", hint: "gym" },
+    { word: "Courthouse", hint: "trial" },
+    { word: "Hotel", hint: "gavel" },
+  ],
+
+  tech: [
+    { word: "Harbor", hint: "lobby" },
+    { word: "Keyboard", hint: "port" },
+    { word: "Robot", hint: "machine" },
+    { word: "Drone", hint: "robot" },
+    { word: "VR headset", hint: "quadcopter" },
+    { word: "Printer", hint: "meta quest" },
+    { word: "Router", hint: "inkjet" },
+    { word: "Smartwatch", hint: "wrist" },
+    { word: "Speaker", hint: "sound" },
+    { word: "Projector", hint: "woofer" },
+    { word: "Scanner", hint: "slide" },
+    { word: "Server", hint: "scan" },
+    { word: "Joystick", hint: "rack" },
+    { word: "Hard drive", hint: "arcade" },
+    { word: "Microchip", hint: "hdd" },
+    { word: "Satellite", hint: "transistor" },
+    { word: "Calculator", hint: "dish" },
+    { word: "Headphones", hint: "TI-84" },
+    { word: "Smartphone", hint: "cans" },
+    { word: "Camera", hint: "photo" },
+  ],
+
+  emotions: [
+    { word: "Tablet", hint: "touch" },
+    { word: "Curious", hint: "stylus" },
+    { word: "Nervous", hint: "worry" },
+    { word: "Proud", hint: "nervous" },
+    { word: "Jealous", hint: "feather" },
+    { word: "Grateful", hint: "envy" },
+    { word: "Confused", hint: "please" },
+    { word: "Embarrassed", hint: "maze" },
+    { word: "Hopeful", hint: "face red" },
+    { word: "Lonely", hint: "alone" },
+    { word: "Relieved", hint: "solo" },
+    { word: "Annoyed", hint: "phew" },
+    { word: "Amused", hint: "mosquito" },
+    { word: "Guilty", hint: "lol" },
+    { word: "Shocked", hint: "guilt" },
+    { word: "Confident", hint: "zap" },
+    { word: "Overwhelmed", hint: " swagger" },
+    { word: "Sympathetic", hint: "todo" },
+    { word: "Frustrated", hint: "pity" },
+    { word: "Content", hint: "hiss" },
+    { word: "Anxious", hint: "zen" },
+    { word: "Eager", hint: "panic" },
+    { word: "Homesick", hint: "giddy" },
+    { word: "Awe", hint: "amaze" },
+    { word: "Bittersweet", hint: "woah" },
+    { word: "Determined", hint: "love+pain" },
+  ],
+
+  food_and_drink: [
+    { word: "Lemonade", hint: "stubborn" },
+    { word: "Toast", hint: "brown" },
+    { word: "Ketchup", hint: "tomato" },
+    { word: "Horseradish", hint: "spicy" },
+    { word: "Mayonnaise", hint: "horseradish" },
+    { word: "Jelly", hint: "olive oil" },
+    { word: "Pickles", hint: "grape" },
+    { word: "Marshmallow", hint: "dill" },
+    { word: "Syrup", hint: "toast" },
+    { word: "Popsicle", hint: "stick" },
+    { word: "Churro", hint: "freeze" },
+    { word: "Cinnamon", hint: "churro" },
+    { word: "Gingerbread", hint: "cinnamon" },
+    { word: "Coconut", hint: "man" },
+    { word: "Avocado", hint: "coconut" },
+    { word: "Pomegranate", hint: "guac" },
+    { word: "Almond", hint: "arils" },
+    { word: "Caramel", hint: "roast" },
+    { word: "Peanut butter", hint: "salted caramel" },
+    { word: "Salsa", hint: "pb" },
+    { word: "Baguette", hint: "dip" },
+    { word: "Fudge", hint: "baguette" },
+    { word: "Oatmeal", hint: "fudge" },
+    { word: "Yogurt", hint: "porridge" },
+    { word: "Cheesecake", hint: "lactose" },
+    { word: "Chili", hint: "cheesecake" },
+    { word: "Mango", hint: "con carne" },
+    { word: "Mushroom", hint: "tango" },
+    { word: "Pumpkin", hint: "orange" },
+    { word: "Radish", hint: "crunch" },
+  ],
+
+  holidays: [
+    { word: "Christmas", hint: "wasabi" },
+    { word: "Halloween", hint: "costume" },
+    { word: "Easter", hint: "egg" },
+    { word: "Thanksgiving", hint: "basket" },
+    { word: "New Year", hint: "celebrate" },
+    { word: "Valentine's", hint: "fireworks" },
+    { word: "Independence Day", hint: "heart" },
+    { word: "Hanukkah", hint: " BBQ" },
+    { word: "Diwali", hint: "david star" },
+    { word: "Oktoberfest", hint: "rangoli" },
+    { word: "Carnival", hint: "märzen" },
+    { word: "Mardi Gras", hint: "mas" },
+    { word: "St Patrick's", hint: "feast" },
+    { word: "Father's Day", hint: "clover" },
+    { word: "Mother's Day", hint: "golf" },
+    { word: "Birthday", hint: "brunch" },
+    { word: "Veterans Day", hint: "balloon" },
+    { word: "Earth Day", hint: "poppy" },
+    { word: "April Fools", hint: "recycle" },
+    { word: "Labor Day", hint: "punchline" },
+  ],
+
+  activities: [
+    { word: "Camping", hint: "worker" },
+    { word: "Fishing", hint: "pole" },
+    { word: "Hiking", hint: "trail" },
+    { word: "Cooking", hint: "trail" },
+    { word: "Painting", hint: "stove" },
+    { word: "Dancing", hint: "palette" },
+    { word: "Singing", hint: "two left feet" },
+    { word: "Reading", hint: "microphone" },
+    { word: "Gardening", hint: "plant" },
+    { word: "Knitting", hint: "dirt" },
+    { word: "Juggling", hint: "skein" },
+    { word: "Meditating", hint: "cascade" },
+    { word: "Drawing", hint: "om" },
+    { word: "Baking", hint: "sketch" },
+    { word: "Birdwatching", hint: "whisk" },
+    { word: "Origami", hint: "binoculars" },
+    { word: "Scuba diving", hint: "crane" },
+    { word: "Karaoke", hint: "scuba" },
+    { word: "Photography", hint: "sing" },
+    { word: "Sailing", hint: "zoom" },
+    { word: "Bouldering", hint: "port" },
+    { word: "Chess", hint: "crack" },
+    { word: "Puzzles", hint: "bishop" },
+    { word: "Yoga", hint: "jigsaw" },
+  ],
+
+  household: [
+    { word: "Ziplining", hint: "namaste" },
+    { word: "Refrigerator", hint: "harness" },
+    { word: "Microwave", hint: "heat" },
+    { word: "Vacuum cleaner", hint: "dust" },
+    { word: "Toaster", hint: "brown" },
+    { word: "Iron", hint: "wrinkle" },
+    { word: "Dishwasher", hint: "wash" },
+    { word: "Washing machine", hint: "laundry" },
+    { word: "Blender", hint: "mix" },
+    { word: "Sofa", hint: "blender" },
+    { word: "Lamp", hint: "light" },
+    { word: "Curtain", hint: "window" },
+    { word: "Bookshelf", hint: "rod" },
+    { word: "Shelf", hint: "flat" },
+    { word: "Desk", hint: "shelf" },
+    { word: "Drawer", hint: "office" },
+    { word: "Pillow", hint: "pull" },
+    { word: "Blanket", hint: "warm" },
+    { word: "Rug", hint: "floor" },
+    { word: "Coat hanger", hint: "braid" },
+    { word: "Trash can", hint: "hang" },
+    { word: "Wardrobe", hint: "bin" },
+    { word: "Key", hint: "closet" },
+    { word: "Lamp shade", hint: "soft" },
+    { word: "Coffee table", hint: "lamp shade" },
+    { word: "Clock", hint: "coffee table" },
+  ],
+
+  weather: [
+    { word: "Blizzard", hint: "snow" },
+    { word: "Hurricane", hint: "wind" },
+    { word: "Monsoon", hint: "rain" },
+    { word: "Drought", hint: "trade winds" },
+    { word: "Heatwave", hint: "drought" },
+    { word: "Frost", hint: "ice" },
+    { word: "Hail", hint: "black ice" },
+    { word: "Drizzle", hint: "ice pellet" },
+    { word: "Mistral", hint: "misty" },
+    { word: "Dew", hint: "breeze" },
+    { word: "Mist", hint: "ground" },
+    { word: "Sleet", hint: "ground" },
+    { word: "Breeze", hint: "freezing rain" },
+    { word: "Typhoon", hint: "gust" },
+    { word: "Smog", hint: "supercell" },
+    { word: "Avalanche", hint: "snow" },
+    { word: "Sunshine", hint: "avalanche" },
+    { word: "Humidity", hint: "bright" },
+    { word: "Flood", hint: "muggy" },
+    { word: "Clear skies", hint: "deluge" },
+  ],
+
+  misc: [
+    { word: "Tattoo", hint: "clear" },
+    { word: "Pirate", hint: "sea" },
+    { word: "Wizard", hint: "jolly roger" },
+    { word: "Dragon", hint: "hat" },
+    { word: "Golem", hint: "clay" },
+    { word: "Unicorn", hint: "rumble" },
+    { word: "Mermaid", hint: "spiral" },
+    { word: "Ninja", hint: "merfolk" },
+    { word: "Ghost", hint: "ninja" },
+    { word: "Alien", hint: "boo" },
+    { word: "Genie", hint: "area 51" },
+    { word: "Knight", hint: "three wishes" },
+    { word: "Vampire", hint: "knight" },
+    { word: "Zombie", hint: "bat" },
+    { word: "Labyrinth", hint: "walker" },
+    { word: "Treasure", hint: "minotaur" },
+    { word: "Riddle", hint: "loot" },
+    { word: "Map", hint: "enigma" },
+    { word: "Treasure chest", hint: "atlas" },
+    { word: "Compass", hint: "north" },
+    { word: "Scroll", hint: "compass" },
+    { word: "Crystal", hint: "scroll" },
+    { word: "Shield", hint: "geode" },
+    { word: "Throne", hint: "squire" },
+    { word: "Crown", hint: "sword" },
+    { word: "Mask", hint: "royal" },
+    { word: "Totem", hint: "opera" },
+    { word: "Goblet", hint: "carve" },
+    { word: "Spyglass", hint: "chalice" },
+    { word: "Amulet", hint: "spyglass" },
+  ],
+};
+
+const HARD_DB = {
+  hard: [
+    { word: "Butterfly", hint: "colorful" },
+    { word: "Panda", hint: "black" },
+    { word: "Hedgehog", hint: "spiky" },
+    { word: "Koala", hint: "tree" },
+    { word: "Crocodile", hint: "jaws" },
+    { word: "Pizza", hint: "cheese" },
+    { word: "Burger", hint: "patty" },
+    { word: "Taco", hint: "shell" },
+    { word: "Pancake", hint: "syrup" },
+    { word: "Spaghetti", hint: "noodle" },
+    { word: "Donut", hint: "ring" },
+    { word: "Chocolate", hint: "brown" },
+    { word: "Steak", hint: "grill" },
+    { word: "Cereal", hint: "milk" },
+    { word: "Salad", hint: "veg" },
+    { word: "Curry", hint: "spice" },
+    { word: "Omelette", hint: "egg" },
+    { word: "Cupcake", hint: "frost" },
+    { word: "Smoothie", hint: "blend" },
+    { word: "Dumpling", hint: "steam" },
+    { word: "Brazil", hint: "soccer" },
+    { word: "Canada", hint: "maple" },
+    { word: "France", hint: "tower" },
+    { word: "India", hint: "spice" },
+    { word: "Mexico", hint: "taco" },
+    { word: "Italy", hint: "boot" },
+    { word: "Thailand", hint: "food" },
+    { word: "Turkey", hint: "baklava" },
+    { word: "Firefighter", hint: "fire" },
+    { word: "Chef", hint: "cook" },
+    { word: "Pilot", hint: "plane" },
+    { word: "Astronaut", hint: "space" },
+    { word: "Architect", hint: "build" },
+    { word: "Nurse", hint: "care" },
+    { word: "Artist", hint: "paint" },
+    { word: "Photographer", hint: "camera" },
+    { word: "Plumber", hint: "pipe" },
+    { word: "Programmer", hint: "code" },
+    { word: "Captain", hint: "ship" },
+    { word: "Basketball", hint: "hoop" },
+    { word: "Tennis", hint: "net" },
+    { word: "Skiing", hint: "snow" },
+    { word: "Surfing", hint: "wave" },
+    { word: "Wrestling", hint: "grapple" },
+    { word: "Candle", hint: "flame" },
+    { word: "Mirror", hint: "reflect" },
+    { word: "Backpack", hint: "shoulder" },
+    { word: "Alarm clock", hint: "wake" },
+    { word: "Wallet", hint: "fold" },
+    { word: "Flashlight", hint: "battery" },
+    { word: "Scissors", hint: "cut" },
+    { word: "Comb", hint: "hair" },
+    { word: "Broom", hint: "sweep" },
+    { word: "Volcano", hint: "lava" },
+    { word: "Rainbow", hint: "arc" },
+    { word: "Island", hint: "water" },
+    { word: "Cave", hint: "rock" },
+    { word: "Mountain", hint: "peak" },
+    { word: "Ocean", hint: "salt" },
+    { word: "Sunset", hint: "even" },
+    { word: "Aurora", hint: "polar" },
+    { word: "Bay", hint: "curve" },
+    { word: "Eyelash", hint: "lash" },
+    { word: "Knuckle", hint: "bony" },
+    { word: "Jeans", hint: "denim" },
+    { word: "Scarf", hint: "neck" },
+    { word: "Overalls", hint: "bib" },
+    { word: "Sailboat", hint: "wind" },
+    { word: "Submarine", hint: "under" },
+    { word: "Spaceship", hint: "orbit" },
+    { word: "Ambulance", hint: "emergency" },
+    { word: "Bulldozer", hint: "blade" },
+    { word: "Piano", hint: "key" },
+    { word: "Drums", hint: "beat" },
+    { word: "Violin", hint: "bow" },
+    { word: "Trumpet", hint: "valve" },
+    { word: "Saxophone", hint: "reed" },
+    { word: "Scarlet", hint: "red" },
+    { word: "Coral", hint: "pink" },
+    { word: "Teal", hint: "bluegreen" },
+    { word: "Navy", hint: "blue" },
+    { word: "Burgundy", hint: "red" },
+    { word: "Hospital", hint: "sick" },
+    { word: "Airport", hint: "plane" },
+    { word: "Castle", hint: "fort" },
+    { word: "Theater", hint: "play" },
+    { word: "Bank", hint: "money" },
+    { word: "Church", hint: "worship" },
+    { word: "Market", hint: "vendor" },
+    { word: "Courthouse", hint: "trial" },
+    { word: "Robot", hint: "machine" },
+    { word: "Smartwatch", hint: "wrist" },
+    { word: "Speaker", hint: "sound" },
+    { word: "Camera", hint: "photo" },
+    { word: "Tablet", hint: "touch" },
+    { word: "Nervous", hint: "worry" },
+    { word: "Lonely", hint: "alone" },
+    { word: "Awe", hint: "amaze" },
+    { word: "Toast", hint: "brown" },
+    { word: "Ketchup", hint: "tomato" },
+    { word: "Horseradish", hint: "spicy" },
+    { word: "Popsicle", hint: "stick" },
+    { word: "Pumpkin", hint: "orange" },
+    { word: "Radish", hint: "crunch" },
+    { word: "Halloween", hint: "costume" },
+    { word: "Easter", hint: "egg" },
+    { word: "New Year", hint: "celebrate" },
+    { word: "Fishing", hint: "pole" },
+    { word: "Hiking", hint: "trail" },
+    { word: "Gardening", hint: "plant" },
+    { word: "Microwave", hint: "heat" },
+    { word: "Vacuum cleaner", hint: "dust" },
+    { word: "Toaster", hint: "brown" },
+    { word: "Iron", hint: "wrinkle" },
+    { word: "Dishwasher", hint: "wash" },
+    { word: "Washing machine", hint: "laundry" },
+    { word: "Blender", hint: "mix" },
+    { word: "Lamp", hint: "light" },
+    { word: "Curtain", hint: "window" },
+    { word: "Shelf", hint: "flat" },
+    { word: "Blanket", hint: "warm" },
+    { word: "Rug", hint: "floor" },
+    { word: "Lamp shade", hint: "soft" },
+    { word: "Blizzard", hint: "snow" },
+    { word: "Hurricane", hint: "wind" },
+    { word: "Monsoon", hint: "rain" },
+    { word: "Frost", hint: "ice" },
+    { word: "Mist", hint: "ground" },
+    { word: "Avalanche", hint: "snow" },
+    { word: "Pirate", hint: "sea" },
+    { word: "Golem", hint: "clay" },
+    { word: "Compass", hint: "north" },
+  ],
+};
+
+// Flatten and assign category
+const ALL_WORDS = [];
+for (const [cat, words] of Object.entries(WORD_DB)) {
+  words.forEach(w => ALL_WORDS.push({ ...w, category: cat }));
+}
+
+// Category display names
+const CAT_NAMES = {
+  animals: "Animals", foods: "Food & Dishes", countries: "Countries",
+  professions: "Professions", sports: "Sports", objects: "Everyday Objects",
+  nature: "Nature & Scenery", body: "Body Parts", clothing: "Clothing",
+  vehicles: "Vehicles", music: "Music & Instruments", colors: "Colors",
+  places: "Places & Buildings", tech: "Technology",
+  emotions: "Emotions & Feelings", food_and_drink: "More Food & Drinks",
+  holidays: "Holidays", activities: "Activities & Hobbies",
+  household: "Household Items", weather: "Weather", misc: "Miscellaneous"
+};
+
+// ====================================================================
+// APP STATE
+// ====================================================================
+const state = {
+  players: [],
+  imposters: 1,
+  selectedTopic: "__all__",
+  hintsOn: true,
+  hardMode: false,
+  wordsToUse: [],
+  assignments: [], // { name, word, hint, isImposter }
+  currentIndex: 0,
+  isRevealed: false,
+  holdActive: false,
+  holdTimer: null,
+  holdProgress: 0,
+  holdDuration: 250, // ms
+  isTransitioning: false,
+};
+
+// ====================================================================
+// DOM REFS
+// ====================================================================
+const $ = id => document.getElementById(id);
+const nameInput = $('name-input');
+const addBtn = $('add-btn');
+const nameListEl = $('name-list');
+const imposterInput = $('imposter-count');
+// topicsGrid removed - now using topic-select dropdown
+const hintsToggle = $('hints-toggle');
+const hintsLabel = $('hints-label');
+const hardToggle = $('hard-toggle');
+const hardLabel = $('hard-label');
+const startBtn = $('start-btn');
+const errorMsg = $('error-msg');
+const wordCountDisplay = $('word-count-display');
+
+const setupScreen = $('setup-screen');
+const gameScreen = $('game-screen');
+const endScreen = $('end-screen');
+const gameProgress = $('game-progress');
+const gamePlayerName = $('game-player-name');
+const curtain = $('curtain');
+const wordContent = $('word-content');
+const roleLabel = $('role-label');
+const theWord = $('the-word');
+const hintText = $('hint-text');
+const holdArea = $('hold-area');
+const holdBtn = $('hold-btn');
+const holdRingFg = $('hold-ring-fg');
+const holdLabel = $('hold-label');
+const gameHelper = $('game-helper');
+const doneBtn = $('done-btn');
+const flashOverlay = $('flash-overlay');
+const endSummary = $('end-summary');
+const playAgainBtn = $('play-again-btn');
+
+const ringCircumference = 2 * Math.PI * 54; // 339.292
+
+// ====================================================================
+// SETUP UI
+// ====================================================================
+
+// Build topic dropdown
+const topicSelect = $('topic-select');
+function buildTopics() {
+  topicSelect.innerHTML = '';
+  const entries = Object.entries(CAT_NAMES);
+  // "All" option
+  const allOpt = document.createElement('option');
+  allOpt.value = '__all__';
+  allOpt.textContent = 'All Topics';
+  topicSelect.appendChild(allOpt);
+  // Individual topics
+  entries.forEach(([key, label]) => {
+    const opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = label;
+    topicSelect.appendChild(opt);
+  });
+  topicSelect.value = '__all__';
+  updateWordCount();
+  topicSelect.addEventListener('change', () => {
+    const val = topicSelect.value;
+    if (val === '__all__') {
+      state.selectedTopic = '__all__';
+    } else {
+      state.selectedTopic = val;
+    }
+    updateWordCount();
+  });
+}
+buildTopics();
+
+function updateWordCount() {
+  const val = topicSelect.value;
+  if (state.hardMode) {
+    wordCountDisplay.textContent = HARD_DB.hard.length;
+    return;
+  }
+  if (val === '__all__') {
+    let count = 0;
+    for (const key of Object.keys(WORD_DB)) {
+      count += WORD_DB[key].length;
+    }
+    wordCountDisplay.textContent = count;
+  } else {
+    wordCountDisplay.textContent = (WORD_DB[val] || []).length;
+  }
+}
+
+// Player name management
+function addPlayer() {
+  const name = nameInput.value.trim();
+  if (!name) { shakeInput(); return; }
+  if (state.players.includes(name)) {
+    errorMsg.textContent = 'That name already exists!';
+    return;
+  }
+  if (state.players.length >= 20) {
+    errorMsg.textContent = 'Maximum 20 players';
+    return;
+  }
+  state.players.push(name);
+  nameInput.value = '';
+  nameInput.focus();
+  renderNameList();
+  errorMsg.textContent = '';
+}
+
+function removePlayer(index) {
+  state.players.splice(index, 1);
+  renderNameList();
+}
+
+function renderNameList() {
+  if (state.players.length === 0) {
+    nameListEl.className = 'name-list empty';
+    nameListEl.innerHTML = '';
+    return;
+  }
+  nameListEl.className = 'name-list';
+  nameListEl.innerHTML = state.players.map((name, i) =>
+    `<span class="name-tag">${escHtml(name)} <span class="remove" data-i="${i}">×</span></span>`
+  ).join('');
+  nameListEl.querySelectorAll('.remove').forEach(el => {
+    el.addEventListener('click', () => removePlayer(parseInt(el.dataset.i)));
+  });
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function shakeInput() {
+  nameInput.style.borderColor = 'var(--red)';
+  setTimeout(() => nameInput.style.borderColor = '', 600);
+}
+
+nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') addPlayer(); });
+addBtn.addEventListener('click', addPlayer);
+
+// Imposter slider label update
+const impSlider = $('imposter-count');
+const impLabel = $('imp-count-label');
+impSlider.addEventListener('input', () => {
+  impLabel.textContent = impSlider.value;
+});
+
+// Hints toggle
+hintsToggle.addEventListener('click', () => {
+  state.hintsOn = !state.hintsOn;
+  hintsToggle.classList.toggle('on', state.hintsOn);
+  hintsLabel.textContent = state.hintsOn
+    ? 'Hints ON — imposters see a clue'
+    : 'Hints OFF — imposters see nothing';
+});
+
+// Hard mode toggle
+hardToggle.addEventListener('click', () => {
+  state.hardMode = !state.hardMode;
+  hardToggle.classList.toggle('on', state.hardMode);
+  hardLabel.textContent = state.hardMode
+    ? 'Hard Mode ON — harder words for agents'
+    : 'Hard Mode OFF — harder words for agents';
+  updateWordCount();
+});
+
+// ====================================================================
+// START GAME
+// ====================================================================
+startBtn.addEventListener('click', startGame);
+
+function startGame() {
+  errorMsg.textContent = '';
+  const impCount = parseInt(imposterInput.value) || 1;
+
+  if (state.players.length < 2) {
+    errorMsg.textContent = 'Add at least 2 players!';
+    return;
+  }
+  if (impCount < 1 || impCount >= state.players.length) {
+    errorMsg.textContent = `Imposters must be 1 to ${state.players.length - 1}`;
+    return;
+  }
+
+  // Build word pool from selected topic
+  const pool = [];
+  if (state.hardMode) {
+    pool.push(...HARD_DB.hard);
+  } else if (state.selectedTopic === '__all__') {
+    for (const key of Object.keys(WORD_DB)) {
+      pool.push(...WORD_DB[key]);
+    }
+  } else {
+    const words = WORD_DB[state.selectedTopic];
+    if (words) pool.push(...words);
+  }
+  if (pool.length === 0) {
+    errorMsg.textContent = 'No words for selected topics!';
+    return;
+  }
+
+  state.imposters = impCount;
+  state.wordsToUse = pool;
+
+  // Pick a random word
+  const wordEntry = pool[Math.floor(Math.random() * pool.length)];
+
+  // Assign roles
+  const indices = state.players.map((_, i) => i);
+  const imposterIndices = new Set();
+  while (imposterIndices.size < impCount) {
+    const idx = indices[Math.floor(Math.random() * indices.length)];
+    imposterIndices.add(idx);
+  }
+
+  state.assignments = state.players.map((name, i) => ({
+    name,
+    word: wordEntry.word,
+    hint: wordEntry.hint,
+    isImposter: imposterIndices.has(i)
+  }));
+
+  state.currentIndex = 0;
+  state.isRevealed = false;
+  state.isTransitioning = false;
+
+  showGameScreen();
+  showCurrentPlayer();
+}
+
+// ====================================================================
+// GAME FLOW
+// ====================================================================
+function showGameScreen() {
+  setupScreen.classList.remove('active');
+  endScreen.classList.remove('active');
+  gameScreen.classList.add('active');
+}
+
+function showCurrentPlayer() {
+  const assignment = state.assignments[state.currentIndex];
+  if (!assignment) { finishGame(); return; }
+
+  const total = state.assignments.length;
+  const num = state.currentIndex + 1;
+  gameProgress.textContent = `Player ${num} of ${total}`;
+  gamePlayerName.innerHTML = `${escHtml(assignment.name)} <span class="num">(${num}/${total})</span>`;
+
+  // Reset card
+  curtain.classList.remove('revealed');
+  wordContent.classList.remove('revealed');
+  state.isRevealed = false;
+
+  // Reset hold
+  holdArea.classList.remove('hidden');
+  holdBtn.classList.remove('done-state', 'pressing');
+  holdBtn.textContent = 'HOLD';
+  holdLabel.classList.remove('hidden');
+  gameHelper.classList.remove('hidden');
+  doneBtn.classList.remove('show');
+
+  // Reset ring
+  holdRingFg.classList.remove('complete');
+  holdRingFg.style.strokeDashoffset = ringCircumference;
+  state.holdProgress = 0;
+
+  // Clear word content for upcoming reveal
+  roleLabel.textContent = '';
+  roleLabel.className = 'role-label';
+  theWord.textContent = '';
+  hintText.textContent = '';
+
+  // Set up what will be revealed
+  const isImp = assignment.isImposter;
+  if (isImp) {
+    roleLabel.textContent = 'IMPOSTER';
+    roleLabel.className = 'role-label imposter';
+    theWord.textContent = '';
+    if (state.hintsOn) {
+      hintText.textContent = 'Hint: ' + assignment.hint;
+    } else {
+      hintText.textContent = 'You don\'t know the word!';
+    }
+  } else {
+    roleLabel.textContent = 'AGENT';
+    roleLabel.className = 'role-label crew';
+    theWord.textContent = assignment.word;
+    hintText.textContent = '';
+  }
+
+  state.isTransitioning = false;
+}
+
+// ====================================================================
+// HOLD TO REVEAL
+// ====================================================================
+function startHold(e) {
+  if (state.isRevealed || state.isTransitioning) return;
+  e.preventDefault();
+  state.holdActive = true;
+  holdBtn.classList.add('pressing');
+  state.holdProgress = 0;
+  const startT = performance.now();
+
+  if (state.holdTimer) cancelAnimationFrame(state.holdTimer);
+  const radius = 54;
+  const circ = ringCircumference;
+
+  function tick(now) {
+    const elapsed = now - startT;
+    const progress = Math.min(elapsed / state.holdDuration, 1);
+    state.holdProgress = progress;
+
+    const offset = circ * (1 - progress);
+    holdRingFg.style.strokeDashoffset = offset;
+
+    if (progress >= 1) {
+      holdRingFg.classList.add('complete');
+      holdBtn.classList.remove('pressing');
+      holdBtn.classList.add('done-state');
+      holdBtn.textContent = '✓';
+      revealWord();
+      return;
+    }
+
+    if (state.holdActive) {
+      state.holdTimer = requestAnimationFrame(tick);
+    } else {
+      // Released early — animate back
+      cancelAnimationFrame(state.holdTimer);
+      resetHold();
+    }
+  }
+  state.holdTimer = requestAnimationFrame(tick);
+}
+
+function endHold(e) {
+  if (e) e.preventDefault();
+  if (!state.holdActive) return;
+  state.holdActive = false;
+  if (state.holdProgress < 1) {
+    cancelAnimationFrame(state.holdTimer);
+    resetHold();
+  }
+}
+
+function resetHold() {
+  holdBtn.classList.remove('pressing');
+  const circ = ringCircumference;
+  const current = parseFloat(holdRingFg.style.strokeDashoffset) || circ;
+  const startT = performance.now();
+  const startOffset = current;
+  const duration = 300;
+
+  function anim(now) {
+    const t = Math.min((now - startT) / duration, 1);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const offset = startOffset + (circ - startOffset) * eased;
+    holdRingFg.style.strokeDashoffset = offset;
+    state.holdProgress = 1 - (offset / circ);
+    if (t < 1) requestAnimationFrame(anim);
+  }
+  requestAnimationFrame(anim);
+}
+
+function revealWord() {
+  state.isRevealed = true;
+  state.isTransitioning = true;
+
+  // Flash effect based on role
+  const isImp = state.assignments[state.currentIndex].isImposter;
+  flashOverlay.className = 'flash-overlay';
+  void flashOverlay.offsetWidth;
+  if (isImp) {
+    flashOverlay.classList.add('flash-red');
+  } else {
+    flashOverlay.classList.add('flash');
+  }
+  setTimeout(() => flashOverlay.className = 'flash-overlay', 300);
+
+  // Curtain slides up
+  holdRingFg.classList.add('complete');
+  curtain.classList.add('revealed');
+
+  // Word content fades in
+  setTimeout(() => {
+    wordContent.classList.add('revealed');
+  }, 280);
+
+  // Show done button after animation
+  setTimeout(() => {
+    holdArea.classList.add('hidden');
+    holdLabel.classList.add('hidden');
+    gameHelper.classList.add('hidden');
+    doneBtn.classList.add('show');
+    if (isImp && state.hintsOn) {
+      doneBtn.textContent = '✓ Got it — Next Player';
+    } else if (isImp && !state.hintsOn) {
+      doneBtn.textContent = '✓ Got it — Next Player';
+    } else {
+      doneBtn.textContent = '✓ Done — Next Player';
+    }
+    state.isTransitioning = false;
+  }, 600);
+}
+
+// Hold events
+holdBtn.addEventListener('mousedown', startHold);
+holdBtn.addEventListener('mouseup', endHold);
+holdBtn.addEventListener('mouseleave', endHold);
+holdBtn.addEventListener('touchstart', startHold, { passive: false });
+holdBtn.addEventListener('touchend', endHold, { passive: false });
+
+// Done button
+doneBtn.addEventListener('click', () => {
+  state.currentIndex++;
+  state.isRevealed = false;
+  // IMMEDIATELY clear word so next player can't glimpse it even during transition
+  roleLabel.textContent = '';
+  theWord.textContent = '';
+  hintText.textContent = '';
+  curtain.classList.remove('revealed');
+  wordContent.classList.remove('revealed');
+  holdRingFg.classList.remove('complete');
+  holdRingFg.style.strokeDashoffset = ringCircumference;
+  holdBtn.textContent = 'HOLD';
+  holdBtn.classList.remove('done-state');
+  holdArea.classList.remove('hidden');
+  holdLabel.classList.remove('hidden');
+  gameHelper.classList.remove('hidden');
+  doneBtn.classList.remove('show');
+  holdRingFg.classList.remove('complete');
+  holdRingFg.style.strokeDashoffset = ringCircumference;
+  state.holdProgress = 0;
+
+  if (state.currentIndex >= state.assignments.length) {
+    finishGame();
+  } else {
+    // Defer showCurrentPlayer until curtain has finished sliding back down (500ms)
+    setTimeout(() => {
+      showCurrentPlayer();
+    }, 500);
+  }
+});
+
+// ====================================================================
+// FINISH
+// ====================================================================
+function finishGame() {
+  gameScreen.classList.remove('active');
+  endScreen.classList.add('active');
+  endSummary.innerHTML = `
+    <div><span>Players</span><span class="val">${state.assignments.length}</span></div>
+    <div><span>Imposters</span><span class="val">${state.imposters}</span></div>
+    <div><span>Hints</span><span class="val">${state.hintsOn ? 'ON' : 'OFF'}</span></div>
+  `;
+}
+
+playAgainBtn.addEventListener('click', () => {
+  endScreen.classList.remove('active');
+  setupScreen.classList.add('active');
+});
+
+// ====================================================================
+// INIT
+// ====================================================================
+renderNameList();
+hintsToggle.classList.add('on');
+</script>
+</body>
+</html>
